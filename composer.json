@@ -14,12 +14,15 @@
         "php": ">=8.2",
         "ext-openssl": "*",
         "gemvc/mesh-contracts": "^0.4",
-        "gemvc/mesh-identity": "^0.1.2",
-        "gemvc/mesh-http": "^0.1.0"
+        "gemvc/mesh-identity": "^0.1.2"
     },
     "require-dev": {
+        "gemvc/mesh-http": "^0.1.0",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^10.5"
+    },
+    "suggest": {
+        "gemvc/mesh-http": "HTTP Registry adapter (RegistryHttpFacade, HttpRegistryClient catalog bridge). Not required for LocalRegistry."
     },
     "autoload": {
         "psr-4": {

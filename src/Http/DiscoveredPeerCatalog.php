@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Gemvc\Mesh\Registry\Discovery;
+namespace Gemvc\Mesh\Registry\Http;
 
 use Gemvc\Mesh\Contracts\Registry\ServiceView;
 use Gemvc\Mesh\Http\Destination\TransportPolicy;
@@ -10,8 +10,8 @@ use Gemvc\Mesh\Http\Routing\StaticPeer;
 use Gemvc\Mesh\Http\Routing\StaticServiceCatalog;
 
 /**
- * Builds a mesh-http catalog from verified registry views.
- * Destination policy still binds each instance URL; registry metadata cannot disable TLS.
+ * HTTP-only adapter: fills mesh-http's add-only catalog from verified Registry views.
+ * Registry core does not depend on this class.
  */
 final class DiscoveredPeerCatalog
 {

@@ -6,16 +6,16 @@ namespace Gemvc\Mesh\Registry\Destination;
 
 use Gemvc\Mesh\Contracts\Exception\MembershipRejected;
 use Gemvc\Mesh\Contracts\Registry\InstanceRecord;
-use Gemvc\Mesh\Http\Destination\DestinationGuard;
 
 /**
  * Local operator policy for advertised instance URLs.
  * A registry record is metadata. It does not override TLS verification or become an open proxy.
+ * URL parsing is local so Registry core does not require mesh-http.
  */
 final readonly class AdvertisedDestinationPolicy
 {
     /**
-     * @param list<string> $allowedHostSuffixes empty means any host that DestinationGuard accepts
+     * @param list<string> $allowedHostSuffixes empty means any host InstanceRecord already accepted
      */
     public function __construct(
         public bool $allowPlainHttp,
@@ -25,19 +25,27 @@ final readonly class AdvertisedDestinationPolicy
 
     public function assertAllowed(InstanceRecord $instance): void
     {
-        try {
-            $base = DestinationGuard::validatedBase($instance->baseUrl);
-        } catch (\Throwable $exception) {
-            throw new MembershipRejected('Advertised destination is not a usable instance URL.', 0, $exception);
+        $parts = parse_url($instance->baseUrl);
+        if (!is_array($parts)) {
+            throw new MembershipRejected('Advertised destination is not a usable instance URL.');
         }
-        if ($base['scheme'] === 'http' && !$this->allowPlainHttp) {
+        $scheme = $parts['scheme'] ?? '';
+        $host = $parts['host'] ?? '';
+        if (($scheme !== 'http' && $scheme !== 'https') || $host === '') {
+            throw new MembershipRejected('Advertised destination is not a usable instance URL.');
+        }
+        $path = $parts['path'] ?? '';
+        if ($path !== '' && $path !== '/') {
+            throw new MembershipRejected('Advertised destination must not include an application path.');
+        }
+        if ($scheme === 'http' && !$this->allowPlainHttp) {
             throw new MembershipRejected('Plain HTTP destinations are not authorized.');
         }
         if ($this->allowedHostSuffixes === []) {
             return;
         }
         foreach ($this->allowedHostSuffixes as $suffix) {
-            if ($base['host'] === $suffix || str_ends_with($base['host'], '.' . $suffix)) {
+            if ($host === $suffix || str_ends_with($host, '.' . $suffix)) {
                 return;
             }
         }

@@ -19,7 +19,9 @@ Discovery responses contain definition and instance metadata. They do not contai
 
 ## Destination policy
 
-`AdvertisedDestinationPolicy` reuses mesh-http `DestinationGuard::validatedBase`. Plain HTTP is optional and explicit. Host suffixes, when configured, constrain advertised DNS names. Docker names such as `inventory` remain valid when suffixes are empty. A malicious registration cannot turn mesh-http into an open proxy.
+`AdvertisedDestinationPolicy` validates advertised URLs locally (scheme, host, no application path, optional host suffixes). Invocation still uses mesh-http `DestinationGuard` against local `TransportPolicy`. Plain HTTP is optional and explicit. Docker names such as `inventory` remain valid when suffixes are empty. A malicious registration cannot turn mesh-http into an open proxy.
+
+Cached `ServiceView` rows are not a substitute for membership assessment. `LocalRegistry::lookup` re-checks membership, revocation freshness, and validity windows. mesh-http `HttpResponseVerifier` assesses the responder's membership on every authenticated response. `CachedRegistryReader` only applies metadata TTL.
 
 ## Fail closed
 

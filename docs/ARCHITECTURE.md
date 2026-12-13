@@ -25,7 +25,9 @@ Stopping the Registry after a successful lookup does not stop still-valid cached
 
 `RegistryReader::lookup` returns a `ServiceView` after membership and validity checks. `CachedRegistryReader` remembers that view until `min(cache TTL, definition notAfter, instance notAfter)`.
 
-`DiscoveredPeerCatalog` builds a mesh-http `StaticServiceCatalog`. DestinationGuard still requires the instance URL to match local `TransportPolicy` for that peer. Registry metadata cannot disable TLS verification.
+`Gemvc\Mesh\Registry\Http\DiscoveredPeerCatalog` is an HTTP-only adapter that fills mesh-http's add-only `StaticServiceCatalog`. DestinationGuard still requires the instance URL to match local `TransportPolicy` for that peer. Registry metadata cannot disable TLS verification. The Registry core does not import this class.
+
+See [INVARIANTS.md](INVARIANTS.md).
 
 ## Instance selection
 

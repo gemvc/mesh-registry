@@ -11,11 +11,10 @@ use Gemvc\Mesh\Contracts\Health\InstanceSelector;
 use Gemvc\Mesh\Contracts\Health\SelectionPolicy;
 use Gemvc\Mesh\Contracts\Registry\InstanceRecord;
 use Gemvc\Mesh\Contracts\Support\UtcTimestamp;
-use Gemvc\Mesh\Http\Routing\FirstReadyInstanceSelector;
 
 final class ObservedInstanceSelector implements InstanceSelector
 {
-    public function __construct(private readonly InstanceSelector $inner = new FirstReadyInstanceSelector())
+    public function __construct(private readonly ?InstanceSelector $inner = null)
     {
     }
 
@@ -42,8 +41,17 @@ final class ObservedInstanceSelector implements InstanceSelector
         if ($usable === []) {
             throw new NoSuitableInstanceException('No unexpired and ready instance is available.');
         }
+        if ($this->inner instanceof InstanceSelector) {
+            return $this->inner->select($usable, $observations, $policy, $now);
+        }
+        if ($policy === SelectionPolicy::LowestDefinitionRevision) {
+            usort(
+                $usable,
+                static fn (InstanceRecord $left, InstanceRecord $right): int => $left->definitionRevision->value <=> $right->definitionRevision->value
+            );
+        }
 
-        return $this->inner->select($usable, $observations, $policy, $now);
+        return $usable[0];
     }
 
     /**

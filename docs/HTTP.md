@@ -1,6 +1,8 @@
 # HTTP adapter
 
-`HttpRegistryClient` implements `RegistryWriter` and `RegistryReader` using `gemvc/mesh-http` `SynchronousInvoker`. All methods are mesh-authenticated.
+`HttpRegistryClient` implements `RegistryWriter` and `RegistryReader` using the published `SynchronousInvoker` contract. When that invoker is mesh-http, all methods are mesh-authenticated. This class does not import `Gemvc\Mesh\Http\*` types.
+
+`RegistryHttpFacade` and `DiscoveredPeerCatalog` do import mesh-http types. They are unused unless `gemvc/mesh-http` is installed.
 
 `RegistryEndpoints` publishes:
 
