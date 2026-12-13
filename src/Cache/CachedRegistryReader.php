@@ -10,6 +10,7 @@ use Gemvc\Mesh\Contracts\Registry\RegistryReader;
 use Gemvc\Mesh\Contracts\Registry\RegistrySnapshot;
 use Gemvc\Mesh\Contracts\Registry\ServiceView;
 use Gemvc\Mesh\Identity\Clock\InstantClock;
+use Gemvc\Mesh\Registry\Discovery\CacheValidity;
 
 /**
  * Uses a remote or local reader. On transport failure, a still-valid cached view may be used.
@@ -41,7 +42,7 @@ final class CachedRegistryReader implements RegistryReader
             $this->cache->forget($serviceId);
             throw $exception;
         }
-        $this->cache->put($fresh, $this->until($fresh, $now));
+        $this->cache->put($fresh, CacheValidity::until($fresh, $now, $this->cacheSeconds));
 
         return $fresh;
     }
@@ -49,21 +50,5 @@ final class CachedRegistryReader implements RegistryReader
     public function snapshot(): RegistrySnapshot
     {
         return $this->inner->snapshot();
-    }
-
-    private function until(ServiceView $view, \Gemvc\Mesh\Contracts\Support\UtcTimestamp $now): \Gemvc\Mesh\Contracts\Support\UtcTimestamp
-    {
-        $candidate = $now->instant->modify('+' . $this->cacheSeconds . ' seconds');
-        $limit = $view->definition->notAfter->instant;
-        foreach ($view->instances as $instance) {
-            if ($instance->notAfter->instant < $limit) {
-                $limit = $instance->notAfter->instant;
-            }
-        }
-        if ($candidate > $limit) {
-            $candidate = $limit;
-        }
-
-        return new \Gemvc\Mesh\Contracts\Support\UtcTimestamp($candidate);
     }
 }

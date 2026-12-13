@@ -7,6 +7,10 @@ namespace Gemvc\Mesh\Registry\Discovery;
 use Gemvc\Mesh\Contracts\Registry\ServiceView;
 use Gemvc\Mesh\Contracts\Support\UtcTimestamp;
 
+/**
+ * Discovery metadata TTL only. Cached views do not authorize outbound communication.
+ * Membership, revocation freshness, and destination policy are checked at send time.
+ */
 final class CacheValidity
 {
     public static function until(ServiceView $view, UtcTimestamp $now, int $cacheSeconds): UtcTimestamp

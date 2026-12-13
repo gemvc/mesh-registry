@@ -216,18 +216,20 @@ final class LocalRegistrySecurityTest extends TestCase
             $salesEnroll->credential->credentialId,
             $h->definition($sales),
         ));
-        $registry->registerInstance(RegistrationDocuments::instance(
+        $registered = RegistrationDocuments::instance(
             $salesSigner,
             $salesEnroll->credential->publicKeyId,
             $salesEnroll->credential->credentialId,
             $h->instance($sales, $salesId, 'http://sales:80'),
-        ));
+        );
+        $registry->registerInstance($registered);
         $removal = RegistrationDocuments::removal(
             $h->signer($invNode),
             $invEnroll->credential->publicKeyId,
             $invEnroll->credential->credentialId,
             $sales,
             $salesId,
+            RegistrationDocuments::digest($registered),
         );
         $this->expectException(MembershipRejected::class);
         $registry->removeInstance($salesId, $removal->signature);

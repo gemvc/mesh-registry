@@ -21,7 +21,9 @@ Discovery responses contain definition and instance metadata. They do not contai
 
 `AdvertisedDestinationPolicy` validates advertised URLs locally (scheme, host, no application path, optional host suffixes). Invocation still uses mesh-http `DestinationGuard` against local `TransportPolicy`. Plain HTTP is optional and explicit. Docker names such as `inventory` remain valid when suffixes are empty. A malicious registration cannot turn mesh-http into an open proxy.
 
-Cached `ServiceView` rows are not a substitute for membership assessment. `LocalRegistry::lookup` re-checks membership, revocation freshness, and validity windows. mesh-http `HttpResponseVerifier` assesses the responder's membership on every authenticated response. `CachedRegistryReader` only applies metadata TTL.
+Cached `ServiceView` rows are not a substitute for membership assessment. `LocalRegistry::lookup` re-checks membership, revocation freshness, and validity windows. mesh-http `DestinationTrust` assesses expected destination membership before request bytes are sent. `HttpResponseVerifier` still assesses the responder after receive. `CachedRegistryReader` only applies metadata TTL (`min(cache TTL, definition notAfter, instance notAfter)`). The cache does not authorize communication.
+
+A removal statement is bound to the SHA-256 digest of the stored instance registration document. ReplayGuard remains mandatory. Registration-state binding supplements replay protection; it does not replace it. Store mutations run under `RegistryStore::transact` so the digest verified is the state atomically removed.
 
 ## Fail closed
 

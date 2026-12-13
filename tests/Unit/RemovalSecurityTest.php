@@ -10,6 +10,7 @@ use Gemvc\Mesh\Contracts\Identity\EnrollmentResult;
 use Gemvc\Mesh\Contracts\Identity\InstanceId;
 use Gemvc\Mesh\Contracts\Identity\NetworkId;
 use Gemvc\Mesh\Contracts\Identity\ServiceId;
+use Gemvc\Mesh\Contracts\Security\SignedDocument;
 use Gemvc\Mesh\Identity\Crypto\RsaKeyPair;
 use Gemvc\Mesh\Identity\Jws\Rs256Signer;
 use Gemvc\Mesh\Identity\Replay\InMemoryReplayGuard;
@@ -30,14 +31,8 @@ final class RemovalSecurityTest extends TestCase
         $enrolled = $h->enroll($node, $service, $instance);
         $registry = $h->registry();
         $signer = $h->signer($node);
-        $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
-        $removal = RegistrationDocuments::removal(
-            $signer,
-            $enrolled->credential->publicKeyId,
-            $enrolled->credential->credentialId,
-            $service,
-            $instance,
-        );
+        $registered = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+        $removal = $this->removal($signer, $enrolled, $service, $instance, $registered);
         $registry->removeInstance($instance, $removal->signature);
         try {
             $registry->lookup($service);
@@ -58,21 +53,15 @@ final class RemovalSecurityTest extends TestCase
         $enrolled = $h->enroll($node, $service, $instance);
         $registry = $h->registry($store);
         $signer = $h->signer($node);
-        $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
-        $removal = RegistrationDocuments::removal(
-            $signer,
-            $enrolled->credential->publicKeyId,
-            $enrolled->credential->credentialId,
-            $service,
-            $instance,
-        );
+        $registered = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+        $removal = $this->removal($signer, $enrolled, $service, $instance, $registered);
         $registry->removeInstance($instance, $removal->signature);
         $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:81', false);
         $this->expectException(MembershipRejected::class);
         $registry->removeInstance($instance, $removal->signature);
     }
 
-    public function testLostReplayStoreAllowsTheSameRemovalJwsAgainstAReplacement(): void
+    public function testLostReplayStoreRejectsTheSameRemovalJwsAgainstAReplacement(): void
     {
         $h = new RegistryHarness();
         $store = new InMemoryRegistryStore();
@@ -82,19 +71,69 @@ final class RemovalSecurityTest extends TestCase
         $enrolled = $h->enroll($node, $service, $instance);
         $registry = $h->registry($store);
         $signer = $h->signer($node);
-        $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
-        $removal = RegistrationDocuments::removal(
-            $signer,
-            $enrolled->credential->publicKeyId,
-            $enrolled->credential->credentialId,
-            $service,
-            $instance,
-        );
+        $registered = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+        $removal = $this->removal($signer, $enrolled, $service, $instance, $registered);
         $registry->removeInstance($instance, $removal->signature);
         $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:81', false);
         $h->replays = new InMemoryReplayGuard();
         $fresh = $h->registry($store);
+        $this->expectException(MembershipRejected::class);
         $fresh->removeInstance($instance, $removal->signature);
+    }
+
+    public function testRemovalAfterRenewalRequiresTheRenewedRegistrationDigest(): void
+    {
+        $h = new RegistryHarness();
+        $store = new InMemoryRegistryStore();
+        $node = RsaKeyPair::generate();
+        $service = new ServiceId('sales');
+        $instance = new InstanceId('sales-01');
+        $enrolled = $h->enroll($node, $service, $instance);
+        $registry = $h->registry($store);
+        $signer = $h->signer($node);
+        $registered = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+        $staleRemoval = $this->removal($signer, $enrolled, $service, $instance, $registered);
+        $renewed = RegistrationDocuments::instance(
+            $signer,
+            $enrolled->credential->publicKeyId,
+            $enrolled->credential->credentialId,
+            $h->instance($service, $instance, 'http://sales:80', 1, $h->later(900)),
+        );
+        $registry->renewInstance($renewed);
+        $h->replays = new InMemoryReplayGuard();
+        $fresh = $h->registry($store);
+        try {
+            $fresh->removeInstance($instance, $staleRemoval->signature);
+            self::fail('stale removal must not bind to a renewed registration');
+        } catch (MembershipRejected) {
+        }
+        $fresh->removeInstance($instance, $this->removal($signer, $enrolled, $service, $instance, $renewed)->signature);
+        $this->expectException(NoSuitableInstanceException::class);
+        $fresh->lookup($service);
+    }
+
+    public function testRepeatedRegistrationOfTheSameInstanceIdRequiresANewRemoval(): void
+    {
+        $h = new RegistryHarness();
+        $store = new InMemoryRegistryStore();
+        $node = RsaKeyPair::generate();
+        $service = new ServiceId('sales');
+        $instance = new InstanceId('sales-01');
+        $enrolled = $h->enroll($node, $service, $instance);
+        $registry = $h->registry($store);
+        $signer = $h->signer($node);
+        $first = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+        $firstRemoval = $this->removal($signer, $enrolled, $service, $instance, $first);
+        $registry->removeInstance($instance, $firstRemoval->signature);
+        $second = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:82', false);
+        $h->replays = new InMemoryReplayGuard();
+        $fresh = $h->registry($store);
+        try {
+            $fresh->removeInstance($instance, $firstRemoval->signature);
+            self::fail('obsolete removal must not remove a later registration');
+        } catch (MembershipRejected) {
+        }
+        $fresh->removeInstance($instance, $this->removal($signer, $enrolled, $service, $instance, $second)->signature);
         $this->expectException(NoSuitableInstanceException::class);
         $fresh->lookup($service);
     }
@@ -109,16 +148,10 @@ final class RemovalSecurityTest extends TestCase
         $enrolled = $h->enroll($node, $service, $instance);
         $registry = $h->registry($store);
         $signer = $h->signer($node);
-        $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+        $registered = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
         $h->network = new NetworkId('other');
         $other = $h->registry($store);
-        $removal = RegistrationDocuments::removal(
-            $signer,
-            $enrolled->credential->publicKeyId,
-            $enrolled->credential->credentialId,
-            $service,
-            $instance,
-        );
+        $removal = $this->removal($signer, $enrolled, $service, $instance, $registered);
         $this->expectException(MembershipRejected::class);
         $other->removeInstance($instance, $removal->signature);
     }
@@ -135,22 +168,33 @@ final class RemovalSecurityTest extends TestCase
         $salesEnroll = $h->enroll($salesNode, $sales, $salesId);
         $invEnroll = $h->enroll($invNode, $inventory, $invId);
         $registry = $h->registry();
-        $this->register($h, $registry, $h->signer($salesNode), $salesEnroll, $sales, $salesId, 'http://sales:80', true);
+        $registered = $this->register($h, $registry, $h->signer($salesNode), $salesEnroll, $sales, $salesId, 'http://sales:80', true);
         $registry->renewInstance(RegistrationDocuments::instance(
             $h->signer($salesNode),
             $salesEnroll->credential->publicKeyId,
             $salesEnroll->credential->credentialId,
             $h->instance($sales, $salesId, 'http://sales:80', 1, $h->later(900)),
         ));
-        $removal = RegistrationDocuments::removal(
-            $h->signer($invNode),
-            $invEnroll->credential->publicKeyId,
-            $invEnroll->credential->credentialId,
-            $sales,
-            $salesId,
-        );
+        $removal = $this->removal($h->signer($invNode), $invEnroll, $sales, $salesId, $registered);
         $this->expectException(MembershipRejected::class);
         $registry->removeInstance($salesId, $removal->signature);
+    }
+
+    public function testConcurrentReplacementWinsOverAnObsoleteRemoval(): void
+    {
+        $h = new RegistryHarness();
+        $store = new InMemoryRegistryStore();
+        $node = RsaKeyPair::generate();
+        $service = new ServiceId('sales');
+        $instance = new InstanceId('sales-01');
+        $enrolled = $h->enroll($node, $service, $instance);
+        $registry = $h->registry($store);
+        $signer = $h->signer($node);
+        $original = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+        $obsolete = $this->removal($signer, $enrolled, $service, $instance, $original);
+        $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:81', false);
+        $this->expectException(MembershipRejected::class);
+        $registry->removeInstance($instance, $obsolete->signature);
     }
 
     private function register(
@@ -162,7 +206,7 @@ final class RemovalSecurityTest extends TestCase
         InstanceId $instance,
         string $url,
         bool $definition,
-    ): void {
+    ): SignedDocument {
         if ($definition) {
             $registry->registerService(RegistrationDocuments::definition(
                 $signer,
@@ -171,11 +215,31 @@ final class RemovalSecurityTest extends TestCase
                 $h->definition($service),
             ));
         }
-        $registry->registerInstance(RegistrationDocuments::instance(
+        $document = RegistrationDocuments::instance(
             $signer,
             $enrolled->credential->publicKeyId,
             $enrolled->credential->credentialId,
             $h->instance($service, $instance, $url),
-        ));
+        );
+        $registry->registerInstance($document);
+
+        return $document;
+    }
+
+    private function removal(
+        Rs256Signer $signer,
+        EnrollmentResult $enrolled,
+        ServiceId $service,
+        InstanceId $instance,
+        SignedDocument $registration,
+    ): SignedDocument {
+        return RegistrationDocuments::removal(
+            $signer,
+            $enrolled->credential->publicKeyId,
+            $enrolled->credential->credentialId,
+            $service,
+            $instance,
+            RegistrationDocuments::digest($registration),
+        );
     }
 }

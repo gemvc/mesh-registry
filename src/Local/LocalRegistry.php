@@ -116,6 +116,7 @@ final class LocalRegistry implements RegistryWriter, RegistryReader
                 $existing->credentialId,
                 $existing->instance->serviceId,
                 $existing->instance->instanceId,
+                hash('sha256', $existing->document->payloadJson),
             );
             $document = new SignedDocument($payload, $authorization, 1);
             $membership = $this->authenticatedMember($existing->credentialId, $document);
@@ -223,10 +224,7 @@ final class LocalRegistry implements RegistryWriter, RegistryReader
      */
     private function mutate(callable $mutation): Revision
     {
-        $state = $mutation($this->store->load());
-        $this->store->save($state);
-
-        return $state->revision;
+        return $this->store->transact($mutation)->revision;
     }
 
     private function authenticatedMember(CredentialId $credentialId, SignedDocument $document): StoredMembership

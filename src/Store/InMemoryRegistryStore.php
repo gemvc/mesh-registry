@@ -23,4 +23,14 @@ final class InMemoryRegistryStore implements RegistryStore
     {
         $this->state = $state;
     }
+
+    /**
+     * @param callable(RegistryState): RegistryState $mutation
+     */
+    public function transact(callable $mutation): RegistryState
+    {
+        $this->state = $mutation($this->state);
+
+        return $this->state;
+    }
 }

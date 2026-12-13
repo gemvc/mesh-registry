@@ -13,4 +13,11 @@ interface RegistryStore
     public function load(): RegistryState;
 
     public function save(RegistryState $state): void;
+
+    /**
+     * Load, mutate, and persist under one exclusive lock.
+     *
+     * @param callable(RegistryState): RegistryState $mutation
+     */
+    public function transact(callable $mutation): RegistryState;
 }

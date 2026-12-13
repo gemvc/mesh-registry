@@ -39,16 +39,39 @@ final class FileRegistryStore implements RegistryStore
     {
         $handle = $this->open();
         try {
-            $json = Json::encode($this->encode($state));
-            rewind($handle);
-            if (ftruncate($handle, 0) === false || fwrite($handle, $json) === false) {
-                throw new InvalidContractException('Registry store could not be written.');
-            }
-            fflush($handle);
+            $this->write($handle, $state);
         } finally {
             flock($handle, LOCK_UN);
             fclose($handle);
         }
+    }
+
+    /**
+     * @param callable(RegistryState): RegistryState $mutation
+     */
+    public function transact(callable $mutation): RegistryState
+    {
+        $handle = $this->open();
+        try {
+            $next = $mutation($this->decode(stream_get_contents($handle)));
+            $this->write($handle, $next);
+
+            return $next;
+        } finally {
+            flock($handle, LOCK_UN);
+            fclose($handle);
+        }
+    }
+
+    /** @param resource $handle */
+    private function write($handle, RegistryState $state): void
+    {
+        $json = Json::encode($this->encode($state));
+        rewind($handle);
+        if (ftruncate($handle, 0) === false || fwrite($handle, $json) === false) {
+            throw new InvalidContractException('Registry store could not be written.');
+        }
+        fflush($handle);
     }
 
     /** @return resource */

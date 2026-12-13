@@ -52,6 +52,7 @@ final class RegistrationLifecycleTest extends TestCase
             $enrolled->credential->credentialId,
             $service,
             $instance,
+            RegistrationDocuments::digest($renewed),
         );
         $registry->removeInstance($instance, $removal->signature);
         $this->expectException(NoSuitableInstanceException::class);

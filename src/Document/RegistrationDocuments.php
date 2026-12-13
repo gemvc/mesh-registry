@@ -46,9 +46,15 @@ final class RegistrationDocuments
         CredentialId $credentialId,
         ServiceId $serviceId,
         InstanceId $instanceId,
+        string $registrationDigest,
     ): SignedDocument {
-        $payload = CanonicalRemoval::encode($credentialId, $serviceId, $instanceId);
+        $payload = CanonicalRemoval::encode($credentialId, $serviceId, $instanceId, $registrationDigest);
 
         return new SignedDocument($payload, $signer->sign($payload, $memberKeyId), 1);
+    }
+
+    public static function digest(SignedDocument $document): string
+    {
+        return hash('sha256', $document->payloadJson);
     }
 }
