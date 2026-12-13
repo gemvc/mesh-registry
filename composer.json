@@ -3,6 +3,7 @@
     "description": "Authenticated service registration and verified discovery for GEMVC Mesh.",
     "type": "library",
     "license": "MIT",
+    "homepage": "https://github.com/gemvc/mesh-registry",
     "keywords": ["gemvc", "mesh", "registry", "discovery"],
     "authors": [
         {

@@ -16,6 +16,7 @@ use Gemvc\Mesh\Identity\Jws\Rs256Signer;
 use Gemvc\Mesh\Identity\Replay\InMemoryReplayGuard;
 use Gemvc\Mesh\Registry\Document\RegistrationDocuments;
 use Gemvc\Mesh\Registry\Local\LocalRegistry;
+use Gemvc\Mesh\Registry\Store\FileRegistryStore;
 use Gemvc\Mesh\Registry\Store\InMemoryRegistryStore;
 use Gemvc\Mesh\Registry\Tests\Support\RegistryHarness;
 use PHPUnit\Framework\TestCase;
@@ -234,6 +235,77 @@ final class RemovalSecurityTest extends TestCase
         $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:81', false);
         $this->expectException(MembershipRejected::class);
         $registry->removeInstance($instance, $obsolete->signature);
+    }
+
+    public function testFileStoreTombstoneSurvivesRestart(): void
+    {
+        $h = new RegistryHarness();
+        $path = sys_get_temp_dir() . '/mesh-registry-tombstone-' . bin2hex(random_bytes(4)) . '.json';
+        try {
+            $store = new FileRegistryStore($path);
+            $node = RsaKeyPair::generate();
+            $service = new ServiceId('sales');
+            $instance = new InstanceId('sales-01');
+            $enrolled = $h->enroll($node, $service, $instance);
+            $registry = $h->registry($store);
+            $signer = $h->signer($node);
+            $first = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+            $registry->removeInstance($instance, $this->removal($signer, $enrolled, $service, $instance, $first)->signature);
+            $h->replays = new InMemoryReplayGuard();
+            $reloaded = $h->registry(new FileRegistryStore($path));
+            $identical = RegistrationDocuments::instance(
+                $signer,
+                $enrolled->credential->publicKeyId,
+                $enrolled->credential->credentialId,
+                $h->instance($service, $instance, 'http://sales:80'),
+            );
+            self::assertSame($first->payloadJson, $identical->payloadJson);
+            try {
+                $reloaded->registerInstance($identical);
+                self::fail('file-backed tombstone must survive restart');
+            } catch (MembershipRejected) {
+            }
+            $this->register($h, $reloaded, $signer, $enrolled, $service, $instance, 'http://sales:81', false);
+            self::assertSame('http://sales:81', $reloaded->lookup($service)->instances[0]->baseUrl);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testMultipleRemovalReplacementCyclesCannotReviveOlderRemovals(): void
+    {
+        $h = new RegistryHarness();
+        $store = new InMemoryRegistryStore();
+        $node = RsaKeyPair::generate();
+        $service = new ServiceId('sales');
+        $instance = new InstanceId('sales-01');
+        $enrolled = $h->enroll($node, $service, $instance);
+        $registry = $h->registry($store);
+        $signer = $h->signer($node);
+        $removals = [];
+        $first = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+        $removals[] = $this->removal($signer, $enrolled, $service, $instance, $first);
+        $registry->removeInstance($instance, $removals[0]->signature);
+        foreach ([81, 82] as $port) {
+            $h->replays = new InMemoryReplayGuard();
+            $registry = $h->registry($store);
+            $current = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:' . $port, false);
+            $removals[] = $this->removal($signer, $enrolled, $service, $instance, $current);
+            $registry->removeInstance($instance, $removals[array_key_last($removals)]->signature);
+        }
+        $h->replays = new InMemoryReplayGuard();
+        $fresh = $h->registry($store);
+        $latest = $this->register($h, $fresh, $signer, $enrolled, $service, $instance, 'http://sales:83', false);
+        foreach (array_slice($removals, 0, -1) as $stale) {
+            try {
+                $fresh->removeInstance($instance, $stale->signature);
+                self::fail('an older removal must not become valid after later cycles');
+            } catch (MembershipRejected) {
+            }
+        }
+        $fresh->removeInstance($instance, $this->removal($signer, $enrolled, $service, $instance, $latest)->signature);
+        $this->expectException(NoSuitableInstanceException::class);
+        $fresh->lookup($service);
     }
 
     private function register(

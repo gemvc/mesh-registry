@@ -1,6 +1,6 @@
 # Docker lab
 
-The existing laboratory `/Users/ali/projects/gemvc-mesh-lab` keeps static routing as the default (`MESH_PEER_*` URLs).
+The existing `gemvc-mesh-lab` repository keeps static routing as the default (`MESH_PEER_*` URLs).
 
 Discovery overlay:
 
