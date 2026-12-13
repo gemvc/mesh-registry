@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8786874a8e23f1a97be815e39e5f0ffb",
+    "content-hash": "8b6739e266b4c92e7afa5c126bfd533c",
     "packages": [
         {
             "name": "gemvc/mesh-contracts",
@@ -114,16 +114,16 @@
     "packages-dev": [
         {
             "name": "gemvc/mesh-http",
-            "version": "0.1.0",
+            "version": "0.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/gemvc/mesh-http.git",
-                "reference": "0b1cf9db3b840332a4e85a6290826bc3a0dc2231"
+                "reference": "0270605f1bb9ac322f28af4e0e370660e03ca402"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/gemvc/mesh-http/zipball/0b1cf9db3b840332a4e85a6290826bc3a0dc2231",
-                "reference": "0b1cf9db3b840332a4e85a6290826bc3a0dc2231",
+                "url": "https://api.github.com/repos/gemvc/mesh-http/zipball/0270605f1bb9ac322f28af4e0e370660e03ca402",
+                "reference": "0270605f1bb9ac322f28af4e0e370660e03ca402",
                 "shasum": ""
             },
             "require": {
@@ -162,9 +162,9 @@
             ],
             "support": {
                 "issues": "https://github.com/gemvc/mesh-http/issues",
-                "source": "https://github.com/gemvc/mesh-http/tree/0.1.0"
+                "source": "https://github.com/gemvc/mesh-http/tree/0.2.0"
             },
-            "time": "2026-12-13T16:48:31+00:00"
+            "time": "2026-12-13T18:09:57+00:00"
         },
         {
             "name": "myclabs/deep-copy",

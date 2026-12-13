@@ -91,7 +91,7 @@ final class LocalRegistry implements RegistryWriter, RegistryReader
                 $definition,
             );
 
-            return new RegistryState($this->next($state->revision), $definitions, $state->instances);
+            return new RegistryState($this->next($state->revision), $definitions, $state->instances, $state->removedDigests);
         });
     }
 
@@ -126,8 +126,10 @@ final class LocalRegistry implements RegistryWriter, RegistryReader
             }
             $instances = $state->instances;
             unset($instances[$instanceId->value]);
+            $removed = $state->removedDigests;
+            $removed[$instanceId->value] = hash('sha256', $existing->document->payloadJson);
 
-            return new RegistryState($this->next($state->revision), $state->definitions, $instances);
+            return new RegistryState($this->next($state->revision), $state->definitions, $instances, $removed);
         });
     }
 
@@ -208,14 +210,21 @@ final class LocalRegistry implements RegistryWriter, RegistryReader
             if ($existing !== null && $existing->document->payloadJson === $document->payloadJson) {
                 return $state;
             }
+            $digest = hash('sha256', $document->payloadJson);
+            $prior = $state->removedDigests[$decoded['instance']->instanceId->value] ?? null;
+            if ($existing === null && $prior === $digest) {
+                throw new MembershipRejected('Removed registration bytes cannot be reused.');
+            }
             $instances = $state->instances;
             $instances[$decoded['instance']->instanceId->value] = new StoredInstance(
                 $decoded['credential'],
                 $decoded['instance'],
                 $document,
             );
+            $removed = $state->removedDigests;
+            unset($removed[$decoded['instance']->instanceId->value]);
 
-            return new RegistryState($this->next($state->revision), $state->definitions, $instances);
+            return new RegistryState($this->next($state->revision), $state->definitions, $instances, $removed);
         });
     }
 

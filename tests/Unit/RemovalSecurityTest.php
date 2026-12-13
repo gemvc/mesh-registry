@@ -138,6 +138,45 @@ final class RemovalSecurityTest extends TestCase
         $fresh->lookup($service);
     }
 
+    public function testRemovalThenIdenticalInstanceBytes(): void
+    {
+        $h = new RegistryHarness();
+        $store = new InMemoryRegistryStore();
+        $node = RsaKeyPair::generate();
+        $service = new ServiceId('sales');
+        $instance = new InstanceId('sales-01');
+        $enrolled = $h->enroll($node, $service, $instance);
+        $registry = $h->registry($store);
+        $signer = $h->signer($node);
+        $first = $this->register($h, $registry, $signer, $enrolled, $service, $instance, 'http://sales:80', true);
+        $removal = $this->removal($signer, $enrolled, $service, $instance, $first);
+        $registry->removeInstance($instance, $removal->signature);
+        $second = RegistrationDocuments::instance(
+            $signer,
+            $enrolled->credential->publicKeyId,
+            $enrolled->credential->credentialId,
+            $h->instance($service, $instance, 'http://sales:80'),
+        );
+        self::assertSame($first->payloadJson, $second->payloadJson);
+        self::assertSame(RegistrationDocuments::digest($first), RegistrationDocuments::digest($second));
+        $h->replays = new InMemoryReplayGuard();
+        $fresh = $h->registry($store);
+        try {
+            $fresh->registerInstance($second);
+            self::fail('identical removed bytes must not recreate a registration');
+        } catch (MembershipRejected) {
+        }
+        $distinct = $this->register($h, $fresh, $signer, $enrolled, $service, $instance, 'http://sales:81', false);
+        try {
+            $fresh->removeInstance($instance, $removal->signature);
+            self::fail('obsolete removal must not remove a distinct replacement');
+        } catch (MembershipRejected) {
+        }
+        $fresh->removeInstance($instance, $this->removal($signer, $enrolled, $service, $instance, $distinct)->signature);
+        $this->expectException(NoSuitableInstanceException::class);
+        $fresh->lookup($service);
+    }
+
     public function testWrongNetworkCannotRemove(): void
     {
         $h = new RegistryHarness();

@@ -103,10 +103,15 @@ final class FileRegistryStore implements RegistryStore
         foreach ($state->instances as $stored) {
             $instances[] = SignedDocumentCodec::toArray($stored->document);
         }
+        $removed = [];
+        foreach ($state->removedDigests as $instanceId => $digest) {
+            $removed[] = ['digest' => $digest, 'instance_id' => $instanceId];
+        }
 
         return [
             'definitions' => $definitions,
             'instances' => $instances,
+            'removed' => $removed,
             'revision' => $state->revision->value,
         ];
     }
@@ -140,7 +145,7 @@ final class FileRegistryStore implements RegistryStore
             );
         }
 
-        return new RegistryState(new Revision($revision), $definitions, $instances);
+        return new RegistryState(new Revision($revision), $definitions, $instances, $this->removedDigests($root['removed'] ?? []));
     }
 
     /**
@@ -161,5 +166,32 @@ final class FileRegistryStore implements RegistryStore
         }
 
         return $documents;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function removedDigests(mixed $value): array
+    {
+        if ($value === [] || $value === null) {
+            return [];
+        }
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new InvalidContractException('Registry store removal tombstones are invalid.');
+        }
+        $removed = [];
+        foreach ($value as $row) {
+            if (!is_array($row)) {
+                throw new InvalidContractException('Registry store removal tombstones are invalid.');
+            }
+            $instanceId = $row['instance_id'] ?? null;
+            $digest = $row['digest'] ?? null;
+            if (!is_string($instanceId) || !is_string($digest) || preg_match('/^[a-f0-9]{64}$/', $digest) !== 1) {
+                throw new InvalidContractException('Registry store removal tombstones are invalid.');
+            }
+            $removed[$instanceId] = $digest;
+        }
+
+        return $removed;
     }
 }

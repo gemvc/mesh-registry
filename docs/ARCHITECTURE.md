@@ -15,7 +15,7 @@ Stopping the Registry after a successful lookup does not stop still-valid cached
 
 - `registerService` accepts a member-signed canonical definition (manifest version 2).
 - `registerInstance` / `renewInstance` accept a member-signed instance record with a bounded `notAfter`.
-- `removeInstance` accepts a member signature over one stored registration. The reconstructed canonical payload includes `registration_digest` = SHA-256 of that instance document. A replacement or renewal is a different digest, so an obsolete removal JWS cannot remove it even if replay state is lost. `RegistryWriter` still takes `InstanceId` and `Signature` only.
+- `removeInstance` accepts a member signature over one stored registration. The reconstructed canonical payload includes `registration_digest` = SHA-256 of that instance document. A replacement or renewal with different bytes is a different digest. Identical payload bytes cannot be re-registered after removal. `RegistryWriter` still takes `InstanceId` and `Signature` only.
 - A lower definition revision cannot overwrite a higher one. The same revision with different bytes is rejected.
 - Registration expiry is not membership expiry. An active registration cannot outlive membership.
 

@@ -23,7 +23,7 @@ Discovery responses contain definition and instance metadata. They do not contai
 
 Cached `ServiceView` rows are not a substitute for membership assessment. `LocalRegistry::lookup` re-checks membership, revocation freshness, and validity windows. mesh-http `DestinationTrust` assesses expected destination membership before request bytes are sent. `HttpResponseVerifier` still assesses the responder after receive. `CachedRegistryReader` only applies metadata TTL (`min(cache TTL, definition notAfter, instance notAfter)`). The cache does not authorize communication.
 
-A removal statement is bound to the SHA-256 digest of the stored instance registration document. ReplayGuard remains mandatory. Registration-state binding supplements replay protection; it does not replace it. Store mutations run under `RegistryStore::transact` so the digest verified is the state atomically removed.
+A removal statement is bound to the SHA-256 digest of the stored instance registration document. After removal, those exact payload bytes cannot be registered again for the same instance id (a local tombstone). Distinct replacement bytes remain removable only with a matching new statement. ReplayGuard remains mandatory. Registration-state binding supplements replay protection; it does not replace it. Store mutations run under `RegistryStore::transact` so the digest verified is the state atomically removed.
 
 ## Fail closed
 
