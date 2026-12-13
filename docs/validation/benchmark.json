@@ -1,0 +1,22 @@
+{
+    "php": "8.5.6",
+    "samples": 30,
+    "register_service_and_instance": {
+        "n": 30,
+        "min_ms": 1.348,
+        "p50_ms": 1.385,
+        "max_ms": 1.748
+    },
+    "lookup_no_cache": {
+        "n": 30,
+        "min_ms": 0.151,
+        "p50_ms": 0.152,
+        "max_ms": 0.205
+    },
+    "lookup_valid_cache": {
+        "n": 30,
+        "min_ms": 0,
+        "p50_ms": 0,
+        "max_ms": 0.001
+    }
+}

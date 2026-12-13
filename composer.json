@@ -1,0 +1,49 @@
+{
+    "name": "gemvc/mesh-registry",
+    "description": "Authenticated service registration and verified discovery for GEMVC Mesh.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["gemvc", "mesh", "registry", "discovery"],
+    "authors": [
+        {
+            "name": "Ali Khorsandfard",
+            "homepage": "https://www.gemvc.de"
+        }
+    ],
+    "require": {
+        "php": ">=8.2",
+        "ext-openssl": "*",
+        "gemvc/mesh-contracts": "^0.4",
+        "gemvc/mesh-identity": "^0.1.2",
+        "gemvc/mesh-http": "^0.1.0"
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^10.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Gemvc\\Mesh\\Registry\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Gemvc\\Mesh\\Registry\\Tests\\": "tests/"
+        }
+    },
+    "archive": {
+        "exclude": [
+            "/tests",
+            "/.github",
+            "/.phpunit.cache",
+            "/phpunit.xml",
+            "/phpstan.neon"
+        ]
+    },
+    "scripts": {
+        "phpstan": "phpstan analyse --no-progress",
+        "test": "phpunit --no-coverage"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
